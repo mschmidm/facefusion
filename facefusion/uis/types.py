@@ -1,4 +1,6 @@
-from typing import Any, Dict, IO, Literal, TypeAlias
+from typing import Any, Dict, IO, List, Literal, Optional, Tuple, TypeAlias, TypedDict
+
+from facefusion.types import Face, VisionFrame
 
 File : TypeAlias = IO[Any]
 ComponentName = Literal\
@@ -102,3 +104,36 @@ JobRunnerAction = Literal['job-run', 'job-run-all', 'job-retry', 'job-retry-all'
 PreviewMode = Literal[ 'default', 'frame-by-frame', 'face-by-face' ]
 
 MockArgs : TypeAlias = Any
+
+TaskStatus = Literal['idle', 'preparing', 'unprepared', 'running', 'done', 'cancelled', 'blocked', 'failed']
+TaskName = Literal['replace_face', 'sharpen_faces', 'sync_lips', 'add_color']
+TaskQuality = Literal['fast', 'balanced', 'natural']
+TaskQualityOptions = TypedDict('TaskQualityOptions',
+{
+	'processors' : List[str],
+	'face_swapper_pixel_boost' : Optional[str],
+	'face_occlusion' : bool
+})
+Task = TypedDict('Task',
+{
+	'processors' : List[str],
+	'source' : Optional[Literal['image', 'audio']],
+	'select_person' : bool,
+	'output_suffix' : str
+})
+ProgressMark : TypeAlias = Tuple[int, float]
+TaskProgress = TypedDict('TaskProgress',
+{
+	'stage' : Optional[str],
+	'current' : int,
+	'total' : int,
+	'seconds_left' : Optional[float]
+})
+Person = TypedDict('Person',
+{
+	'face' : Face,
+	'count' : int,
+	'frame_number' : int,
+	'position' : int,
+	'vision_frame' : VisionFrame
+})

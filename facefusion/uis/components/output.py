@@ -1,11 +1,10 @@
-import tempfile
-from pathlib import Path
 from typing import Optional
 
 import gradio
 
 from facefusion import state_manager, translator
 from facefusion.uis.core import register_ui_component
+from facefusion.uis.ui_helper import suggest_output_directory
 
 OUTPUT_PATH_TEXTBOX : Optional[gradio.Textbox] = None
 OUTPUT_IMAGE : Optional[gradio.Image] = None
@@ -18,12 +17,7 @@ def render() -> None:
 	global OUTPUT_VIDEO
 
 	if not state_manager.get_item('output_path'):
-		documents_directory = Path.home().joinpath('Documents')
-
-		if documents_directory.exists():
-			state_manager.set_item('output_path', documents_directory)
-		else:
-			state_manager.set_item('output_path', tempfile.gettempdir())
+		state_manager.set_item('output_path', suggest_output_directory())
 	OUTPUT_PATH_TEXTBOX = gradio.Textbox(
 		label = translator.get('uis.output_path_textbox'),
 		value = state_manager.get_item('output_path'),

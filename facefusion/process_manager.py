@@ -1,6 +1,7 @@
-from facefusion.types import ProcessState
+from facefusion.types import ErrorCode, ProcessState
 
 PROCESS_STATE : ProcessState = 'pending'
+ERROR_CODE : ErrorCode = 0
 
 
 def get_process_state() -> ProcessState:
@@ -11,6 +12,16 @@ def set_process_state(process_state : ProcessState) -> None:
 	global PROCESS_STATE
 
 	PROCESS_STATE = process_state
+
+
+def get_error_code() -> ErrorCode:
+	return ERROR_CODE
+
+
+def set_error_code(error_code : ErrorCode) -> None:
+	global ERROR_CODE
+
+	ERROR_CODE = error_code
 
 
 def is_checking() -> bool:

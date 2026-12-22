@@ -267,7 +267,104 @@ LOCALES : Locales =\
 			'webcam_image': 'WEBCAM',
 			'webcam_device_id_dropdown': 'WEBCAM DEVICE ID',
 			'webcam_mode_radio': 'WEBCAM MODE',
-			'webcam_resolution_dropdown': 'WEBCAM RESOLUTION'
+			'webcam_resolution_dropdown': 'WEBCAM RESOLUTION',
+			'simple':
+			{
+				'title': 'What would you like to do?',
+				'subtitle': 'Runs on your own computer. Your files are not sent to any online service.',
+				'tasks':
+				{
+					'replace_face':
+					{
+						'name': 'Replace a face',
+						'source_title': 'Add a photo of the new face',
+						'source_help': 'One person, facing the camera, in good light.',
+						'person_title': 'Whose face should be replaced?',
+						'start_button': 'Replace face'
+					},
+					'sharpen_faces':
+					{
+						'name': 'Sharpen blurry faces',
+						'start_button': 'Sharpen faces'
+					},
+					'sync_lips':
+					{
+						'name': 'Match lips to a voice',
+						'source_title': 'Add the voice',
+						'source_help': 'Upload a recording or record one now.',
+						'person_title': 'Who is speaking?',
+						'start_button': 'Match lips'
+					},
+					'add_color':
+					{
+						'name': 'Color old footage',
+						'start_button': 'Add color'
+					}
+				},
+				'target_title': 'Choose your video or photo',
+				'target_help': 'The original file is never changed.',
+				'target_unsupported': 'This file cannot be opened. Try an MP4 video or a JPG photo.',
+				'source_unsupported': 'This file cannot be opened. Try a JPG photo or an MP3 recording.',
+				'source_without_face': 'We cannot see a face in this photo. Try one where the person faces the camera.',
+				'person': 'Person {number}',
+				'everyone': 'Everyone',
+				'person_searching': 'Looking for people...',
+				'person_missing_video': 'We could not find a face. Move the slider to a moment where the face is clear, then press the button below.',
+				'person_missing_image': 'We could not find a face in this photo. Please choose another one.',
+				'person_button': 'Someone missing? Move the slider to them, then click here',
+				'person_not_added': 'No new person in this moment. Try another one.',
+				'options': 'More options',
+				'quality': 'Quality',
+				'qualities':
+				{
+					'fast': 'Fast',
+					'balanced': 'Balanced',
+					'natural': 'Most natural (much slower)'
+				},
+				'expression': 'Keep the original expression',
+				'expression_help': 'Follows eyes and mouth more closely. Very slow: 10 seconds of video can take over 20 minutes.',
+				'trim': 'Use only this part (seconds)',
+				'moment': 'Look at another moment (seconds)',
+				'preview_loading': 'Preparing the preview. The first one can take half a minute.',
+				'preview_updating': 'Updating the preview...',
+				'preview_compare': 'Drag the handle to compare before (left) and after (right).',
+				'empty_title': 'Your preview appears here',
+				'empty_help': 'Start with step 1. You will see how it looks before anything is created.',
+				'missing':
+				{
+					'target': 'Choose a video or photo to begin.',
+					'source_image': 'Now add a photo of the new face.',
+					'source_audio': 'Now add the voice.',
+					'person': 'We need to find a face first.'
+				},
+				'stages':
+				{
+					'starting': 'Getting ready',
+					'downloading': 'Downloading what is needed, first time only ({size} MB)',
+					'analysing': 'Checking your file',
+					'processing': 'Creating your result',
+					'saving': 'Saving',
+					'cancelling': 'Cancelling'
+				},
+				'statuses':
+				{
+					'unprepared': 'The download did not work. Check your internet connection and pick the task again.',
+					'cancelled': 'Cancelled. Your choices are still here.',
+					'blocked': 'This file cannot be used because it appears to contain nudity or sexual content.',
+					'failed': 'Something went wrong and nothing was created. Your choices are still here. Try again, or choose another file.'
+				},
+				'time_left_unknown': 'estimating time left',
+				'time_left_short': 'less than a minute left',
+				'time_left_minutes': 'about {minutes} minutes left',
+				'time_left_hours': 'about {hours} hours left',
+				'cancel_button': 'Cancel',
+				'done': 'Done',
+				'saved': 'Saved as {output_path}',
+				'download_button': 'Download',
+				'continue_button': 'Change another person in this result',
+				'retry_button': 'Change something and try again',
+				'restart_button': 'Use a new video or photo'
+			}
 		}
 	}
 }

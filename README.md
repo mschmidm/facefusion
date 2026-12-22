@@ -55,6 +55,18 @@ commands:
 ```
 
 
+User Interface
+--------------
+
+`python facefusion.py run` opens the simple interface: choose a video or photo, add a photo of the new face, pick the person and press the button.
+
+The simple interface sets the processors itself. To control every model and setting, open the expert interface:
+
+```
+python facefusion.py run --ui-layouts default
+```
+
+
 Documentation
 -------------
 
