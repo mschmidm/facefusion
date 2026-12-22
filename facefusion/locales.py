@@ -325,9 +325,23 @@ LOCALES : Locales =\
 				'expression_help': 'Follows eyes and mouth more closely. Very slow: 10 seconds of video can take over 20 minutes.',
 				'trim': 'Use only this part (seconds)',
 				'moment': 'Look at another moment (seconds)',
-				'preview_loading': 'Preparing the preview. The first one can take half a minute.',
+				'preview_loading': 'Preparing the preview...',
 				'preview_updating': 'Updating the preview...',
+				'preview_seconds_left': 'about {seconds} s left',
+				'preview_overdue': 'taking a little longer than last time',
 				'preview_compare': 'Drag the handle to compare before (left) and after (right).',
+				'player':
+				{
+					'note': 'Finished so far: {finished} of {total} seconds. You are looking at second {moment}.',
+					'compare': 'Compare before (left) and after (right)',
+					'position': 'Moment in the video',
+					'play': 'Play',
+					'pause': 'Pause',
+					'sound_on': 'Sound on',
+					'sound_off': 'Sound off',
+					'newest': 'Show newest picture',
+					'loop': 'Play in a loop'
+				},
 				'empty_title': 'Your preview appears here',
 				'empty_help': 'Start with step 1. You will see how it looks before anything is created.',
 				'missing':
@@ -357,6 +371,7 @@ LOCALES : Locales =\
 				'time_left_short': 'less than a minute left',
 				'time_left_minutes': 'about {minutes} minutes left',
 				'time_left_hours': 'about {hours} hours left',
+				'save_button': 'Save photo',
 				'cancel_button': 'Cancel',
 				'done': 'Done',
 				'saved': 'Saved as {output_path}',

@@ -190,7 +190,8 @@ def copy_image(target_path : str, temp_image_resolution : Resolution) -> bool:
 		ffmpeg_builder.force_output(temp_image_path)
 	)
 
-	return run_ffmpeg(commands).returncode == 0
+	# a preview runs without a process, so run_ffmpeg does not wait for it
+	return run_ffmpeg(commands).wait() == 0
 
 
 def finalize_image(target_path : str, output_path : str, output_image_resolution : Resolution) -> bool:
@@ -204,7 +205,8 @@ def finalize_image(target_path : str, output_path : str, output_image_resolution
 		ffmpeg_builder.force_output(output_path)
 	)
 
-	return run_ffmpeg(commands).returncode == 0
+	# a preview runs without a process, so run_ffmpeg does not wait for it
+	return run_ffmpeg(commands).wait() == 0
 
 
 def read_audio_buffer(target_path : str, audio_sample_rate : int, audio_sample_size : int, audio_channel_total : int) -> Optional[AudioBuffer]:

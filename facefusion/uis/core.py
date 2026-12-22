@@ -82,7 +82,7 @@ def init() -> None:
 
 def launch() -> None:
 	ui_layouts_total = len(state_manager.get_item('ui_layouts'))
-	with gradio.Blocks(theme = get_theme(), css = get_css(), title = metadata.get('name') + ' ' + metadata.get('version'), fill_width = True) as ui:
+	with gradio.Blocks(theme = get_theme(), css = get_css(), head = get_head(), title = metadata.get('name') + ' ' + metadata.get('version'), fill_width = True) as ui:
 		for ui_layout in state_manager.get_item('ui_layouts'):
 			ui_layout_module = load_ui_layout_module(ui_layout)
 
@@ -193,6 +193,12 @@ def get_theme() -> gradio.Theme:
 		slider_color = '*primary_500',
 		slider_color_dark = '*primary_600'
 	)
+
+
+def get_head() -> Optional[str]:
+	if 'simple' in state_manager.get_item('ui_layouts'):
+		return '<script>' + open(resolve_relative_path('uis/assets/player.js')).read() + '</script>'
+	return None
 
 
 def get_css() -> str:

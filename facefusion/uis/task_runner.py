@@ -1,10 +1,11 @@
+import shutil
 import threading
 from time import time
 from typing import Callable, List, Optional
 
 from tqdm import tqdm
 
-from facefusion import logger, process_manager, state_manager
+from facefusion import logger, process_manager, result_store, state_manager
 from facefusion.args import collect_step_args
 from facefusion.jobs import job_manager
 from facefusion.processors.core import get_processors_modules
@@ -87,6 +88,22 @@ def start_job(output_path : str) -> bool:
 	return False
 
 
+def save_result(result_path : str, output_path : str) -> bool:
+	global TASK_STATUS, OUTPUT_PATH
+
+	with TASK_LOCK:
+		if is_running():
+			return False
+		try:
+			shutil.copyfile(result_path, output_path)
+			OUTPUT_PATH = output_path
+			TASK_STATUS = 'done'
+		except OSError as exception:
+			logger.error(str(exception), __name__)
+			TASK_STATUS = 'failed'
+	return TASK_STATUS == 'done'
+
+
 def start(status : TaskStatus, work : Callable[[], TaskStatus]) -> bool:
 	global TASK_STATUS, PROGRESS_BAR
 
@@ -112,6 +129,7 @@ def run(work : Callable[[], TaskStatus]) -> None:
 		logger.error(str(exception), __name__)
 	finally:
 		process_manager.end()
+		result_store.clear()
 		TASK_STATUS = status
 
 
@@ -124,6 +142,7 @@ def prepare() -> TaskStatus:
 
 def run_job(step_args : Args) -> TaskStatus:
 	process_manager.set_error_code(0)
+	result_store.start()
 
 	if job_manager.init_jobs(state_manager.get_item('jobs_path')) and create_and_run_job(step_args):
 		return 'done'

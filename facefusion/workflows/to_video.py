@@ -6,7 +6,7 @@ import cv2
 import numpy
 from tqdm import tqdm
 
-from facefusion import content_analyser, ffmpeg, logger, process_manager, state_manager, translator, video_manager
+from facefusion import content_analyser, ffmpeg, logger, process_manager, result_store, state_manager, translator, video_manager
 from facefusion.common_helper import get_first, get_middle
 from facefusion.filesystem import filter_audio_paths, is_video
 from facefusion.processors.core import get_processors_modules
@@ -47,6 +47,7 @@ def process_disk_frame(temp_frame_path : str, frame_number : int) -> bool:
 	target_vision_frames = conditional_get_target_vision_frames(frame_number)
 	temp_vision_frame = read_static_image(temp_frame_path, 'rgba')
 	temp_vision_frame = process_temp_frame(target_vision_frames, temp_vision_frame, frame_number)
+	result_store.add_frame(frame_number, get_middle(target_vision_frames), temp_vision_frame)
 	return write_image(temp_frame_path, temp_vision_frame)
 
 
@@ -100,6 +101,7 @@ def process_memory_frame(frame_number : int, temp_video_resolution : Resolution,
 		temp_vision_frame = cv2.resize(target_vision_frame, temp_video_resolution)
 
 	temp_vision_frame = process_temp_frame(target_vision_frames, temp_vision_frame, frame_number)
+	result_store.add_frame(frame_number, get_middle(target_vision_frames), temp_vision_frame)
 
 	if not (temp_vision_frame.shape[1], temp_vision_frame.shape[0]) == output_video_resolution:
 		temp_vision_frame = cv2.resize(temp_vision_frame, output_video_resolution)

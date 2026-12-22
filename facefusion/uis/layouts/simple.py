@@ -1,18 +1,20 @@
 import os
+from concurrent.futures import ThreadPoolExecutor, wait
 from html import escape
-from time import sleep
+from math import ceil
+from time import sleep, time
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 import gradio
 from gradio_rangeslider import RangeSlider
 
-from facefusion import state_manager, translator
+from facefusion import process_manager, result_store, state_manager, translator
 from facefusion.face_creator import get_static_faces
 from facefusion.face_store import clear_faces
 from facefusion.ffprobe import probe_video_entries
 from facefusion.filesystem import has_audio, has_image, is_directory, is_file, is_image, is_video
 from facefusion.types import FaceMaskType, VisionFrame
-from facefusion.uis import choices as uis_choices, people_finder, task_runner
+from facefusion.uis import choices as uis_choices, people_finder, photo_result, player, preview_timer, task_runner
 from facefusion.uis.components.preview import create_preview_frame
 from facefusion.uis.components.trim_frame import update_trim_frame
 from facefusion.uis.types import Component, ComponentOptions, Task, TaskName, TaskProgress, TaskQuality
@@ -50,6 +52,7 @@ PREVIEW_NOTE : Optional[gradio.HTML] = None
 PREVIEW_IMAGE : Optional[gradio.Image] = None
 PREVIEW_COMPARE : Optional[gradio.ImageSlider] = None
 MOMENT_SLIDER : Optional[gradio.Slider] = None
+LIVE_GROUP : Optional[gradio.Column] = None
 STATUS_HTML : Optional[gradio.HTML] = None
 START_BUTTON : Optional[gradio.Button] = None
 CANCEL_BUTTON : Optional[gradio.Button] = None
@@ -57,6 +60,7 @@ RESULT_GROUP : Optional[gradio.Column] = None
 RESULT_NOTE : Optional[gradio.HTML] = None
 RESULT_IMAGE : Optional[gradio.Image] = None
 RESULT_VIDEO : Optional[gradio.Video] = None
+RESULT_PLAYER : Optional[gradio.HTML] = None
 DOWNLOAD_BUTTON : Optional[gradio.DownloadButton] = None
 CONTINUE_BUTTON : Optional[gradio.Button] = None
 RETRY_BUTTON : Optional[gradio.Button] = None
@@ -75,8 +79,8 @@ def pre_check() -> bool:
 def render() -> gradio.Blocks:
 	global TASK_RADIO, TARGET_TITLE, TARGET_FILE, TARGET_NOTE, SOURCE_GROUP, SOURCE_TITLE, SOURCE_IMAGE, SOURCE_AUDIO, SOURCE_NOTE
 	global PERSON_GROUP, PERSON_TITLE, PERSON_NOTE, PERSON_GALLERY, PERSON_BUTTON, OPTIONS_ACCORDION, QUALITY_RADIO, EXPRESSION_CHECKBOX, TRIM_SLIDER
-	global EMPTY_HTML, PREVIEW_GROUP, PREVIEW_NOTE, PREVIEW_IMAGE, PREVIEW_COMPARE, MOMENT_SLIDER, STATUS_HTML, START_BUTTON, CANCEL_BUTTON
-	global RESULT_GROUP, RESULT_NOTE, RESULT_IMAGE, RESULT_VIDEO, DOWNLOAD_BUTTON, CONTINUE_BUTTON, RETRY_BUTTON, RESTART_BUTTON
+	global EMPTY_HTML, PREVIEW_GROUP, PREVIEW_NOTE, PREVIEW_IMAGE, PREVIEW_COMPARE, MOMENT_SLIDER, LIVE_GROUP, STATUS_HTML, START_BUTTON, CANCEL_BUTTON
+	global RESULT_GROUP, RESULT_NOTE, RESULT_IMAGE, RESULT_VIDEO, RESULT_PLAYER, DOWNLOAD_BUTTON, CONTINUE_BUTTON, RETRY_BUTTON, RESTART_BUTTON
 
 	with gradio.Blocks() as layout:
 		with gradio.Column(elem_classes = 'simple'):
@@ -120,10 +124,13 @@ def render() -> gradio.Blocks:
 						PREVIEW_IMAGE = gradio.Image(visible = False, show_label = False, interactive = False, show_download_button = False, show_fullscreen_button = False, elem_classes = 'simple-media')
 						PREVIEW_COMPARE = gradio.ImageSlider(visible = False, show_label = False, interactive = False, show_download_button = False, max_height = 520, slider_position = 10, elem_classes = 'simple-media')
 						MOMENT_SLIDER = gradio.Slider(label = get_text('moment'), minimum = 0, maximum = 1, step = 0.1, value = 0)
+					with gradio.Column(visible = False) as LIVE_GROUP:
+						gradio.HTML(player.create_frame_player())
 					with gradio.Column() as RESULT_GROUP:
 						RESULT_NOTE = gradio.HTML()
 						RESULT_IMAGE = gradio.Image(show_label = False, interactive = False, show_download_button = False, elem_classes = 'simple-media')
 						RESULT_VIDEO = gradio.Video(show_label = False, interactive = False, show_download_button = False, elem_classes = 'simple-media')
+						RESULT_PLAYER = gradio.HTML()
 						DOWNLOAD_BUTTON = gradio.DownloadButton(get_text('download_button'), variant = 'primary')
 						with gradio.Row():
 							RETRY_BUTTON = gradio.Button(get_text('retry_button'), size = 'md')
@@ -139,14 +146,14 @@ def render() -> gradio.Blocks:
 def listen() -> None:
 	task_runner.listen()
 	view = get_view_components()
-	preview = [ PREVIEW_NOTE, PREVIEW_IMAGE, PREVIEW_COMPARE ]
+	preview = [ PREVIEW_NOTE, PREVIEW_IMAGE, PREVIEW_COMPARE, START_BUTTON ]
 	run_options : ComponentOptions =\
 	{
 		'show_progress': 'hidden',
 		'concurrency_limit': None
 	}
 
-	gradio.context.Context.root_block.load(restore, outputs = view + preview, show_progress = 'hidden').then(highlight_person, outputs = PERSON_GALLERY, show_progress = 'hidden').then(watch, outputs = view, **run_options).then(search_people, outputs = view, show_progress = 'hidden').then(highlight_person, outputs = PERSON_GALLERY, show_progress = 'hidden').then(update_preview, inputs = MOMENT_SLIDER, outputs = preview, show_progress = 'hidden')
+	gradio.context.Context.root_block.load(restore, outputs = view + [ PREVIEW_NOTE, PREVIEW_IMAGE, PREVIEW_COMPARE ], show_progress = 'hidden').then(highlight_person, outputs = PERSON_GALLERY, show_progress = 'hidden').then(watch, outputs = view, **run_options).then(search_people, outputs = view, show_progress = 'hidden').then(highlight_person, outputs = PERSON_GALLERY, show_progress = 'hidden').then(update_preview, inputs = MOMENT_SLIDER, outputs = preview, show_progress = 'hidden')
 
 	for event in [ TASK_RADIO.input(update_task, inputs = [ TASK_RADIO, SOURCE_IMAGE, SOURCE_AUDIO ], outputs = view, show_progress = 'hidden'), QUALITY_RADIO.input(update_quality, inputs = [ QUALITY_RADIO, EXPRESSION_CHECKBOX ], outputs = view, show_progress = 'hidden'), EXPRESSION_CHECKBOX.input(update_quality, inputs = [ QUALITY_RADIO, EXPRESSION_CHECKBOX ], outputs = view, show_progress = 'hidden') ]:
 		event.then(watch, outputs = view, **run_options).then(search_people, outputs = view, show_progress = 'hidden').then(highlight_person, outputs = PERSON_GALLERY, show_progress = 'hidden').then(update_preview, inputs = MOMENT_SLIDER, outputs = preview, show_progress = 'hidden')
@@ -179,7 +186,9 @@ def listen() -> None:
 
 
 def run(ui : gradio.Blocks) -> None:
-	ui.launch(favicon_path = 'facefusion.ico', inbrowser = state_manager.get_item('open_browser'))
+	app, _, _ = ui.launch(favicon_path = 'facefusion.ico', inbrowser = state_manager.get_item('open_browser'), prevent_thread_lock = True)
+	player.register_routes(app)
+	ui.block_thread()
 
 
 def get_text(notation : str) -> str:
@@ -215,7 +224,7 @@ def is_locked() -> bool:
 
 
 def get_view_components() -> List[Component]:
-	return [ TASK_RADIO, TARGET_TITLE, TARGET_FILE, TARGET_NOTE, SOURCE_GROUP, SOURCE_TITLE, SOURCE_IMAGE, SOURCE_AUDIO, SOURCE_NOTE, PERSON_GROUP, PERSON_TITLE, PERSON_NOTE, PERSON_GALLERY, PERSON_BUTTON, OPTIONS_ACCORDION, QUALITY_RADIO, EXPRESSION_CHECKBOX, TRIM_SLIDER, EMPTY_HTML, PREVIEW_GROUP, MOMENT_SLIDER, STATUS_HTML, START_BUTTON, CANCEL_BUTTON, RESULT_GROUP, RESULT_NOTE, RESULT_IMAGE, RESULT_VIDEO, DOWNLOAD_BUTTON, CONTINUE_BUTTON ]
+	return [ TASK_RADIO, TARGET_TITLE, TARGET_FILE, TARGET_NOTE, SOURCE_GROUP, SOURCE_TITLE, SOURCE_IMAGE, SOURCE_AUDIO, SOURCE_NOTE, PERSON_GROUP, PERSON_TITLE, PERSON_NOTE, PERSON_GALLERY, PERSON_BUTTON, OPTIONS_ACCORDION, QUALITY_RADIO, EXPRESSION_CHECKBOX, TRIM_SLIDER, EMPTY_HTML, PREVIEW_GROUP, MOMENT_SLIDER, LIVE_GROUP, STATUS_HTML, START_BUTTON, CANCEL_BUTTON, RESULT_GROUP, RESULT_NOTE, RESULT_IMAGE, RESULT_VIDEO, RESULT_PLAYER, DOWNLOAD_BUTTON, CONTINUE_BUTTON ]
 
 
 def create_view() -> Dict[Component, Any]:
@@ -223,6 +232,7 @@ def create_view() -> Dict[Component, Any]:
 	task_text = 'tasks.' + TASK_NAME
 	target_path = state_manager.get_item('target_path')
 	is_done = task_runner.get_status() == 'done'
+	is_live = has_live_view()
 	source_issue = find_source_issue()
 	status_text = create_status()
 	people = people_finder.get_people()
@@ -248,14 +258,25 @@ def create_view() -> Dict[Component, Any]:
 		EXPRESSION_CHECKBOX: gradio.Checkbox(visible = TASK_NAME == 'replace_face', interactive = not is_locked()),
 		TRIM_SLIDER: RangeSlider(visible = is_video(target_path), interactive = not is_locked()),
 		EMPTY_HTML: gradio.HTML(create_empty_state(), visible = not target_path),
-		PREVIEW_GROUP: gradio.Column(visible = bool(target_path) and not is_done),
+		PREVIEW_GROUP: gradio.Column(visible = bool(target_path) and not is_done and not is_live),
+		LIVE_GROUP: gradio.Column(visible = is_live),
 		MOMENT_SLIDER: gradio.Slider(visible = is_video(target_path), interactive = not is_locked()),
 		STATUS_HTML: gradio.HTML(status_text, visible = bool(status_text)),
-		START_BUTTON: gradio.Button(get_text(task_text + '.start_button'), visible = not is_locked(), interactive = find_missing_input() is None),
+		START_BUTTON: create_start_button(),
 		CANCEL_BUTTON: gradio.Button(visible = task_runner.get_status() == 'running'),
 		RESULT_GROUP: gradio.Column(visible = is_done),
 		CONTINUE_BUTTON: gradio.Button(visible = len(people) > 1)
 	}
+
+
+def create_start_button() -> gradio.Button:
+	button_text = 'save_button' if is_image(state_manager.get_item('target_path')) else 'tasks.' + TASK_NAME + '.start_button'
+	is_ready = find_missing_input() is None and (not has_photo_result() or photo_result.is_settled())
+	return gradio.Button(get_text(button_text), visible = not is_locked(), interactive = is_ready)
+
+
+def has_photo_result() -> bool:
+	return is_image(state_manager.get_item('target_path')) and find_missing_input() is None
 
 
 def create_step_title(number : int, title : str, help_text : str = '') -> str:
@@ -369,6 +390,7 @@ def set_target(target_path : Optional[str]) -> None:
 	global PREVIEW_VISION_FRAMES
 
 	PREVIEW_VISION_FRAMES = None
+	photo_result.clear()
 	is_supported = is_readable(target_path)
 
 	clear_faces()
@@ -421,9 +443,11 @@ def create_result_view() -> Dict[Component, Any]:
 	view = create_view()
 
 	if task_runner.get_status() == 'done':
+		has_player = player.is_playable(output_path)
 		view[RESULT_NOTE] = '<div class="simple-result"><h2>' + get_text('done') + '</h2><p>' + get_text('saved').format(output_path = escape(output_path)) + '</p></div>'
 		view[RESULT_IMAGE] = gradio.Image(value = output_path if is_image(output_path) else None, visible = is_image(output_path))
-		view[RESULT_VIDEO] = gradio.Video(value = output_path if is_video(output_path) else None, visible = is_video(output_path))
+		view[RESULT_VIDEO] = gradio.Video(value = output_path if is_video(output_path) and not has_player else None, visible = is_video(output_path) and not has_player)
+		view[RESULT_PLAYER] = gradio.HTML(player.create_video_player() if has_player else '', visible = has_player)
 		view[DOWNLOAD_BUTTON] = gradio.DownloadButton(value = output_path)
 	return view
 
@@ -551,41 +575,85 @@ def create_preview_view() -> Dict[Component, Any]:
 		{
 			PREVIEW_NOTE: gradio.HTML(create_note(get_text('preview_compare')), visible = is_ready),
 			PREVIEW_IMAGE: gradio.Image(value = PREVIEW_VISION_FRAMES[0], visible = not is_ready),
-			PREVIEW_COMPARE: gradio.ImageSlider(value = PREVIEW_VISION_FRAMES, visible = is_ready)
+			PREVIEW_COMPARE: gradio.ImageSlider(value = PREVIEW_VISION_FRAMES, visible = is_ready),
+			START_BUTTON: create_start_button()
 		}
 	return\
 	{
 		PREVIEW_NOTE: gradio.HTML(visible = False),
 		PREVIEW_IMAGE: gradio.Image(value = None, visible = False),
-		PREVIEW_COMPARE: gradio.ImageSlider(value = None, visible = False)
+		PREVIEW_COMPARE: gradio.ImageSlider(value = None, visible = False),
+		START_BUTTON: create_start_button()
 	}
 
 
-def create_loading_view() -> Dict[Component, Any]:
+def create_loading_note(text : str, seconds_passed : float, seconds_left : Optional[float]) -> str:
+	if seconds_left:
+		text += ' ' + get_text('preview_seconds_left').format(seconds = ceil(seconds_left))
+	elif seconds_left == 0:
+		text += ' ' + get_text('preview_overdue')
+	# the timer role keeps screen readers from announcing every second, the passed time keeps the spinner turning evenly
+	return '<p class="simple-note is-loading" role="timer" style="--seconds-passed: ' + str(round(seconds_passed, 2)) + '">' + escape(text) + '</p>'
+
+
+def create_loading_view(seconds_passed : float, seconds_left : Optional[float]) -> Dict[Component, Any]:
 	if PREVIEW_VISION_FRAMES:
-		return { PREVIEW_NOTE: gradio.HTML(create_note(get_text('preview_updating'), 'loading'), visible = True) }
+		return\
+		{
+			PREVIEW_NOTE: gradio.HTML(create_loading_note(get_text('preview_updating'), seconds_passed, seconds_left), visible = True),
+			START_BUTTON: create_start_button()
+		}
 	return\
 	{
-		PREVIEW_NOTE: gradio.HTML('<div class="simple-empty">' + create_note(get_text('preview_loading'), 'loading') + '</div>', visible = True),
+		PREVIEW_NOTE: gradio.HTML('<div class="simple-empty">' + create_loading_note(get_text('preview_loading'), seconds_passed, seconds_left) + '</div>', visible = True),
 		PREVIEW_IMAGE: gradio.Image(visible = False),
-		PREVIEW_COMPARE: gradio.ImageSlider(visible = False)
+		PREVIEW_COMPARE: gradio.ImageSlider(visible = False),
+		START_BUTTON: create_start_button()
 	}
+
+
+def create_preview_frames(moment : float) -> Optional[Tuple[VisionFrame, VisionFrame]]:
+	while process_manager.is_checking():
+		sleep(0.5)
+
+	# a photo is processed once in full quality, so saving it does not repeat the work
+	if has_photo_result():
+		return photo_result.create()
+
+	photo_result.clear()
+	preview_vision_frame = create_preview_frame('frame-by-frame', uis_choices.preview_resolutions[-1], convert_to_frame_number(moment))
+
+	if is_vision_frame(preview_vision_frame):
+		center = preview_vision_frame.shape[1] // 2
+		return preview_vision_frame[:, :center], preview_vision_frame[:, center:]
+	return None
 
 
 def update_preview(moment : float) -> Iterator[Dict[Component, Any]]:
 	global PREVIEW_VISION_FRAMES
 
-	if not is_locked():
-		if state_manager.get_item('target_path'):
-			yield create_loading_view()
+	if not is_locked() and not (has_photo_result() and photo_result.is_settled()):
+		# a preview without all inputs skips work, so it must not count for the complete one
+		timer_key = preview_timer.create_key() + str(find_missing_input())
+		start_time = time()
 
-		preview_vision_frame = create_preview_frame('frame-by-frame', uis_choices.preview_resolutions[-1], convert_to_frame_number(moment))
-		PREVIEW_VISION_FRAMES = None
+		with ThreadPoolExecutor(max_workers = 1) as executor:
+			future = executor.submit(create_preview_frames, moment)
 
-		if is_vision_frame(preview_vision_frame):
-			center = preview_vision_frame.shape[1] // 2
-			PREVIEW_VISION_FRAMES = preview_vision_frame[:, :center], preview_vision_frame[:, center:]
+			while state_manager.get_item('target_path') and not future.done():
+				seconds_passed = time() - start_time
+				yield create_loading_view(seconds_passed, preview_timer.estimate_seconds_left(timer_key, seconds_passed))
+				wait([ future ], timeout = 1)
+
+			PREVIEW_VISION_FRAMES = future.result()
+
+		if PREVIEW_VISION_FRAMES:
+			preview_timer.add_duration(timer_key, time() - start_time)
 	yield create_preview_view()
+
+
+def has_live_view() -> bool:
+	return task_runner.get_status() == 'running' and bool(result_store.get_frame_numbers())
 
 
 def start() -> Dict[Component, Any]:
@@ -596,7 +664,12 @@ def start() -> Dict[Component, Any]:
 			output_path = os.path.dirname(output_path)
 		if is_directory(output_path):
 			output_path = suggest_readable_output_path(output_path, state_manager.get_item('target_path'), get_task().get('output_suffix'))
-		task_runner.start_job(output_path)
+		result_path = photo_result.get_path()
+
+		if result_path:
+			task_runner.save_result(result_path, output_path)
+		else:
+			task_runner.start_job(output_path)
 	return create_view()
 
 
@@ -605,7 +678,12 @@ def watch() -> Iterator[Dict[Component, Any]]:
 
 	while task_runner.is_running():
 		task_runner.enforce_cancel()
-		yield { STATUS_HTML: create_status() }
+		yield\
+		{
+			STATUS_HTML: create_status(),
+			PREVIEW_GROUP: gradio.Column(visible = bool(state_manager.get_item('target_path')) and not has_live_view()),
+			LIVE_GROUP: gradio.Column(visible = has_live_view())
+		}
 		sleep(0.5)
 
 	yield create_result_view()

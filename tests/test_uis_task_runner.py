@@ -5,7 +5,7 @@ from typing import List
 import pytest
 from tqdm import tqdm
 
-from facefusion import content_analyser, process_manager, state_manager
+from facefusion import content_analyser, process_manager, result_store, state_manager
 from facefusion.args import apply_args, collect_step_args
 from facefusion.download import conditional_download
 from facefusion.face_store import clear_faces
@@ -77,6 +77,18 @@ def test_start_job_and_cancel() -> None:
 	assert task_runner.start_job(get_test_output_file('task-runner.mp4'))
 	assert wait_for_status() == 'done'
 	assert is_test_output_file('task-runner.mp4') is True
+
+
+@pytest.mark.parametrize('workflow_strategy', [ 'disk', 'memory' ])
+def test_run_job_records_results(workflow_strategy : str) -> None:
+	step_args = collect_step_args()
+	step_args['workflow_strategy'] = workflow_strategy
+	step_args['trim_frame_start'] = 10
+
+	assert task_runner.run_job(step_args) == 'done'
+	assert result_store.get_frame_numbers() == list(range(10, 30))
+
+	result_store.clear()
 
 
 def test_start_recovers_from_exception() -> None:
