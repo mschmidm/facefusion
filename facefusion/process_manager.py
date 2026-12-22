@@ -1,7 +1,16 @@
+import threading
+from contextlib import contextmanager
+from typing import Iterator
+
 from facefusion.types import ErrorCode, ProcessState
 
 PROCESS_STATE : ProcessState = 'pending'
 ERROR_CODE : ErrorCode = 0
+THREAD_CONTEXT = threading.local()
+
+
+class ProcessStopped(Exception):
+	pass
 
 
 def get_process_state() -> ProcessState:
@@ -54,3 +63,21 @@ def stop() -> None:
 
 def end() -> None:
 	set_process_state('pending')
+
+
+@contextmanager
+def abort_on_stop() -> Iterator[None]:
+	THREAD_CONTEXT.is_abortable = True
+
+	try:
+		yield
+	except ProcessStopped:
+		pass
+	finally:
+		THREAD_CONTEXT.is_abortable = False
+
+
+def conditional_abort() -> None:
+	# only the threads of a job may be aborted, a preview runs without a process
+	if getattr(THREAD_CONTEXT, 'is_abortable', False) and (is_stopping() or is_pending()):
+		raise ProcessStopped

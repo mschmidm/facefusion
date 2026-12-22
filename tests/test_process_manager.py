@@ -1,4 +1,4 @@
-from facefusion.process_manager import end, is_pending, is_processing, is_stopping, set_process_state, start, stop
+from facefusion.process_manager import abort_on_stop, conditional_abort, end, is_pending, is_processing, is_stopping, set_process_state, start, stop
 
 
 def test_start() -> None:
@@ -20,3 +20,22 @@ def test_end() -> None:
 	end()
 
 	assert is_pending()
+
+
+def test_abort_on_stop() -> None:
+	steps = []
+
+	start()
+
+	with abort_on_stop():
+		conditional_abort()
+		steps.append('processing')
+		stop()
+		conditional_abort()
+		steps.append('stopping')
+
+	# a preview without a running process must not be aborted
+	end()
+	conditional_abort()
+
+	assert steps == [ 'processing' ]

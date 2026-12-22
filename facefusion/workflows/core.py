@@ -76,6 +76,14 @@ def conditional_get_target_vision_frames(frame_number : int) -> List[VisionFrame
 
 
 def process_temp_frame(target_vision_frames : List[VisionFrame], temp_vision_frame : VisionFrame, frame_number : int) -> VisionFrame:
+	# a stopped process drops the frame instead of finishing all processors
+	with process_manager.abort_on_stop():
+		return process_vision_frame(target_vision_frames, temp_vision_frame, frame_number)
+
+	return temp_vision_frame
+
+
+def process_vision_frame(target_vision_frames : List[VisionFrame], temp_vision_frame : VisionFrame, frame_number : int) -> VisionFrame:
 	reference_vision_frame = conditional_get_reference_vision_frame()
 	source_vision_frames = read_static_images(state_manager.get_item('source_paths'))
 	source_audio_frame = conditional_get_source_audio_frame(frame_number)
