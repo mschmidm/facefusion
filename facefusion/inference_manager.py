@@ -7,10 +7,11 @@ from onnxruntime import InferenceSession
 
 from facefusion import logger, process_manager, state_manager, translator
 from facefusion.app_context import detect_app_context
-from facefusion.common_helper import is_windows
+from facefusion.common_helper import is_macos, is_windows
 from facefusion.execution import create_inference_providers, get_onnxruntime_version, has_execution_provider
 from facefusion.exit_helper import fatal_exit
 from facefusion.filesystem import get_file_name, is_file
+from facefusion.model_helper import resolve_coreml_model_path
 from facefusion.thread_helper import thread_lock
 from facefusion.time_helper import calculate_end_time
 from facefusion.types import DownloadSet, ExecutionProvider, InferencePool, InferencePoolSet, InferenceProvider
@@ -56,6 +57,8 @@ def create_inference_pool(model_source_set : DownloadSet, inference_providers : 
 		model_path = model_source_set.get(model_name).get('path')
 
 		if is_file(model_path):
+			if is_macos() and has_execution_provider('coreml') and get_file_name(model_path).startswith('gfpgan'):
+				model_path = resolve_coreml_model_path(model_path)
 			inference_pool[model_name] = create_inference_session(model_path, inference_providers)
 
 	return inference_pool
